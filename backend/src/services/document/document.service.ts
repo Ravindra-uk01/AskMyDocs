@@ -12,6 +12,7 @@ import {
   toSummary,
   type DocumentSummary,
 } from '../../repositories/document.repository';
+import { redactAnswersCiting } from '../../repositories/conversation.repository';
 import { JOB_TYPES, cancelIngestJobs, enqueueJob } from '../../repositories/job.repository';
 import { AppError, badRequest, conflict, notFound } from '../../utils/errors';
 import { getStorage, storageKey } from '../storage/storage.service';
@@ -177,7 +178,7 @@ export async function getDocumentFile(userId: string, documentId: string, versio
 
 /**
  * Deletes a document and everything derived from it: versions, chunks (cascade),
- * pending jobs, and stored files. The file deletions are recorded in the same transaction,
+ * pending jobs, stored files, and chat answers that cited it (redacted). The file deletions are recorded in the same transaction,
  * so even if the process dies right after, the cleanup loop still removes them.
  */
 export async function deleteDocument(userId: string, documentId: string) {
@@ -199,6 +200,8 @@ export async function deleteDocument(userId: string, documentId: string) {
     if (versions.length) {
       await tx.insert(storageCleanup).values(versions.map((v) => ({ storageKey: v.storageKey })));
     }
+    // Answers derived from this document go too (chat history policy: redact, keep the question).
+    await redactAnswersCiting(tx, userId, documentId);
     // Cascades to document_versions and chunks.
     await tx.delete(documents).where(and(eq(documents.id, documentId), eq(documents.userId, userId)));
     return versions.map((v) => v.storageKey);

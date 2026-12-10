@@ -45,3 +45,14 @@ export const uploadLimiter = rateLimit({
   keyGenerator: (req) => `user:${req.user?.id ?? clientIp(req)}`,
   message: message('Too many uploads in the last hour. Try again later.'),
 });
+
+/** Chat: per user, to cap burst API spend (a daily quota is enforced in the chat service too). */
+export const chatLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 20,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  skip,
+  keyGenerator: (req) => `user:${req.user?.id ?? clientIp(req)}`,
+  message: message('You are asking questions too quickly. Wait a minute and try again.'),
+});

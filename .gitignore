@@ -25,3 +25,6 @@ coverage/
 
 # test uploads
 backend/.test-storage/
+
+# temporary folder used when syncing files from Claude
+_to_delete/

@@ -17,6 +17,10 @@ export default defineConfig({
       COOKIE_SECURE: 'false',
       RATE_LIMIT_ENABLED: 'false', // the dedicated rate-limit test turns it on itself
       EMBEDDING_PROVIDER: 'fake', // deterministic, offline; no API key or cost in tests
+      LLM_PROVIDER: 'fake',
+      // Calibrated for the fake bag-of-words embedder: answerable questions score 0.11–0.33 with it,
+      // unrelated ones ~0.00. (It can't match paraphrases; real embeddings can.)
+      RETRIEVAL_MIN_SIMILARITY: '0.08',
       WORKER_ENABLED: 'false', // tests run jobs explicitly with processNextJob()
       STORAGE_DRIVER: 'local',
       LOCAL_STORAGE_DIR: './.test-storage',

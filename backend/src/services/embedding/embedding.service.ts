@@ -85,9 +85,14 @@ export class FakeEmbeddingProvider implements EmbeddingProvider {
   }
 }
 
+// Filler words carry no meaning; counting them made unrelated texts look similar ("the", "of").
+const STOPWORDS = new Set(
+  'a an the and or but of to in on at by for with from as is are was were be been it its this that these those what which who whom whose how when where why do does did can could will would shall should may might must i you he she we they my your our their me him her us them not no yes if then than so there here about into over under again all any some each per'.split(' '),
+);
+
 export function fakeVector(text: string): number[] {
   const v = new Array<number>(EMBEDDING_DIMENSIONS).fill(0);
-  const words = text.toLowerCase().match(/[a-z0-9]+/g) ?? [];
+  const words = (text.toLowerCase().match(/[a-z0-9]+/g) ?? []).filter((w) => !STOPWORDS.has(w));
   for (const w of words) {
     const h = createHash('md5').update(w).digest();
     v[h.readUInt32LE(0) % EMBEDDING_DIMENSIONS] += 1;

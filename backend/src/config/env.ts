@@ -21,8 +21,17 @@ const envSchema = z.object({
   EMBEDDING_PROVIDER: z.enum(['openai', 'fake']).default('openai'),
   OPENAI_API_KEY: z.string().optional(),
   EMBEDDING_MODEL: z.string().default('text-embedding-3-small'),
-  ANTHROPIC_API_KEY: z.string().optional(),
-  ANTHROPIC_MODEL: z.string().default('claude-haiku-5-5'),
+  // Answers. 'fake' is a deterministic offline model for tests only (refused in production).
+  LLM_PROVIDER: z.enum(['openai', 'fake']).default('openai'),
+  // Pick a small, cheap chat model from OpenAI's pricing page. Changeable without code changes.
+  OPENAI_CHAT_MODEL: z.string().default('gpt-4o-mini'),
+
+  // Retrieval / answering
+  RETRIEVAL_TOP_K: z.coerce.number().int().min(1).max(20).default(8),
+  // Below this cosine similarity (and with no all-words keyword match) we refuse without
+  // calling the LLM. Model-specific: tune with the eval set after changing EMBEDDING_MODEL.
+  RETRIEVAL_MIN_SIMILARITY: z.coerce.number().min(0).max(1).default(0.2),
+  CHAT_DAILY_QUESTION_LIMIT: z.coerce.number().int().positive().default(200),
 
   // File storage: 'local' for docker/dev, 'supabase' in production
   STORAGE_DRIVER: z.enum(['local', 'supabase']).default('local'),
@@ -65,8 +74,8 @@ if (!parsed.success) {
 export const env = parsed.data;
 
 // Fail fast on configurations that would silently break in production.
-if (env.NODE_ENV === 'production' && env.EMBEDDING_PROVIDER === 'fake') {
-  console.error('EMBEDDING_PROVIDER=fake is for tests only and cannot be used in production.');
+if (env.NODE_ENV === 'production' && (env.EMBEDDING_PROVIDER === 'fake' || env.LLM_PROVIDER === 'fake')) {
+  console.error('The fake embedding/LLM providers are for tests only and cannot be used in production.');
   process.exit(1);
 }
 if (env.STORAGE_DRIVER === 'supabase' && (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY)) {

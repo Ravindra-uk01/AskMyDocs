@@ -5,6 +5,7 @@ import helmet from 'helmet';
 import { env } from './config/env';
 import { errorHandler, notFoundHandler } from './middleware/error';
 import { authRouter } from './routes/auth.routes';
+import { chatRouter, conversationRouter } from './routes/chat.routes';
 import { documentRouter } from './routes/document.routes';
 import { healthRouter } from './routes/health.routes';
 
@@ -26,7 +27,8 @@ export function createApp() {
   app.use('/api/health', healthRouter);
   app.use('/api/auth', authRouter);
   app.use('/api/documents', documentRouter);
-  // Next: app.use('/api/chat', ...);
+  app.use('/api/chat', chatRouter);
+  app.use('/api/conversations', conversationRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

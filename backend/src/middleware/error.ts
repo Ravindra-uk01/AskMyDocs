@@ -3,6 +3,8 @@ import { MulterError } from 'multer';
 import { ZodError } from 'zod';
 import { env } from '../config/env';
 import { isProd } from '../config/env';
+import { LlmUnavailableError } from '../services/llm/llm.service';
+import { EmbeddingUnavailableError } from '../services/embedding/embedding.service';
 import { AppError } from '../utils/errors';
 
 export const notFoundHandler: RequestHandler = (_req, res) => {
@@ -24,6 +26,11 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
     };
     const [status, message] = messages[err.code] ?? [400, err.message];
     res.status(status).json({ error: { code: err.code, message } });
+    return;
+  }
+  if (err instanceof LlmUnavailableError || err instanceof EmbeddingUnavailableError) {
+    // Provider outage or missing key: tell the user plainly; nothing was stored.
+    res.status(503).json({ error: { code: 'AI_UNAVAILABLE', message: err.message } });
     return;
   }
   if (err instanceof AppError) {

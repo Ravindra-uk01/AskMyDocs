@@ -12,7 +12,7 @@ Full plan: see the "AskMyDocs final plan" doc in the project (not in the repo).
   this Next.js version has breaking changes; check `node_modules/next/dist/docs/` before using an API.
 - `backend/`: Express 5 + TypeScript (CommonJS via `module: nodenext`) + Zod.
 - Database: PostgreSQL + pgvector, **Drizzle ORM**. Schema: `backend/src/db/schema.ts`.
-- Embeddings: OpenAI `text-embedding-3-small` (1536 dims). Answers: Claude (`ANTHROPIC_MODEL`).
+- One OpenAI key: embeddings `text-embedding-3-small` (1536 dims) + answers (`OPENAI_CHAT_MODEL`).
 - No Redis, no separate vector DB, no LangChain/LlamaIndex. The RAG pipeline is ours.
 
 ## Non-negotiable rules (these are what reviewers test)
@@ -61,6 +61,21 @@ Full plan: see the "AskMyDocs final plan" doc in the project (not in the repo).
 - Tests use `EMBEDDING_PROVIDER=fake` (deterministic, offline). It is refused in production.
 - `frontend/next.config.ts` sets `experimental.proxyClientMaxBodySize` above the upload limit: with a
   `proxy.ts` present, Next buffers ALL request bodies (10 MB default), even /api rewrites.
+
+## Chat & grounding (Phase 3)
+- Flow (`services/chat/chat.service.ts`): follow-up rewrite (earlier QUESTIONS only, never answers)
+  → `retrieve()` hybrid search (vector + any-word full-text, RRF, top 8) → relevance gate (best
+  similarity ≥ RETRIEVAL_MIN_SIMILARITY or an all-words keyword match; otherwise refuse WITHOUT calling
+  the LLM) → answer → `verifyAnswer()` → store.
+- The model must reply `NOT_FOUND` when the excerpts don't answer. `verifyAnswer` drops citations that
+  don't point at a retrieved chunk, renumbers the rest, and turns an answer with no valid citation
+  into a refusal. Never show the model's raw text to users.
+- Document text only appears inside `<document index=…>` blocks in the user message, escaped so it
+  can't close or forge a block (`escapeDocumentText`). The model has no tools.
+- Deleting a document redacts assistant messages whose `sources` cite it, in the same transaction.
+- Tests: `LLM_PROVIDER=fake` records every prompt (`llm.calls`) so tests assert exactly which text
+  reached the model. RETRIEVAL_MIN_SIMILARITY is model-specific: tests use 0.08 for the fake embedder;
+  production is tuned with `npm run calibrate`.
 
 ## Conventions
 - Layers: routes → controllers (HTTP only) → services (logic) → repositories (DB).

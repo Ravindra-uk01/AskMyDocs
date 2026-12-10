@@ -138,3 +138,43 @@ export const documentsApi = {
   fileUrl: (id: string, versionId?: string) =>
     `/api/documents/${id}/file${versionId ? `?version=${versionId}` : ""}`,
 };
+
+// ---------- Chat ----------
+
+export type Source = {
+  n: number;
+  documentId: string;
+  versionId: string;
+  documentTitle: string;
+  pageNumber: number;
+  chunkId: string;
+  quote: string;
+};
+
+export type ChatMessage = {
+  id: string;
+  role: "USER" | "ASSISTANT";
+  content: string;
+  sources: Source[];
+  redacted: boolean;
+  createdAt: string;
+  refused?: boolean;
+};
+
+export type ConversationSummary = { id: string; title: string; createdAt: string; updatedAt: string };
+
+export type AskResponse = {
+  conversationId: string;
+  conversationTitle: string;
+  message: ChatMessage;
+  searchedFor?: string;
+};
+
+export const chatApi = {
+  ask: (body: { question: string; conversationId?: string; documentIds?: string[] }) =>
+    api<AskResponse>("/api/chat", { method: "POST", body: JSON.stringify(body) }),
+  list: () => api<{ conversations: ConversationSummary[] }>("/api/conversations"),
+  get: (id: string) =>
+    api<{ conversation: { id: string; title: string }; messages: ChatMessage[] }>(`/api/conversations/${id}`),
+  remove: (id: string) => api<null>(`/api/conversations/${id}`, { method: "DELETE" }),
+};

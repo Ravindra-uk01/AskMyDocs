@@ -30,6 +30,13 @@ type SearchOptions = {
   limit?: number;
 };
 
+/**
+ * all: every word must appear (precise; used to decide if a question is clearly covered).
+ * any: at least one word must appear, ranked by how many match (recall; used for chat retrieval,
+ *      since questions contain words like "mentioned" or "my" that the document doesn't).
+ */
+export type KeywordMatch = 'all' | 'any';
+
 /** Ownership + current-version + not-being-deleted filter, shared by both searches. */
 function retrievableFor(userId: string, documentIds?: string[]) {
   return and(
@@ -74,9 +81,12 @@ export async function vectorSearch(
 export async function keywordSearch(
   db: DB,
   query: string,
-  { userId, documentIds, limit = 20 }: SearchOptions,
+  { userId, documentIds, limit = 20, match = 'all' }: SearchOptions & { match?: KeywordMatch },
 ): Promise<SearchHit[]> {
-  const tsQuery = sql`websearch_to_tsquery('english', ${query})`;
+  const tsQuery =
+    match === 'all'
+      ? sql`websearch_to_tsquery('english', ${query})`
+      : sql`replace(plainto_tsquery('english', ${query})::text, ' & ', ' | ')::tsquery`;
   const rank = sql<number>`ts_rank_cd(${chunks.tsv}, ${tsQuery})`.mapWith(Number);
   return db
     .select({ ...hitColumns, score: rank })

@@ -12,7 +12,8 @@
     "smoke": "tsx src/scripts/smoke-db.ts",
     "test": "vitest run",
     "db:migrate:prod": "node dist/db/migrate.js",
-    "db:migrate:kit": "drizzle-kit migrate"
+    "db:migrate:kit": "drizzle-kit migrate",
+    "calibrate": "tsx src/scripts/calibrate.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",

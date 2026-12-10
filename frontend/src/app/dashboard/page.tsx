@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { DocumentRow } from "@/components/documents/document-row";
 import { UploadDropzone } from "@/components/documents/upload-dropzone";
@@ -89,10 +90,20 @@ export default function DashboardPage() {
       </section>
 
       <Card>
-        <h2 className="font-medium">Chat</h2>
-        <p className="mt-2 text-sm text-zinc-500">
-          Asking questions across your documents, with page-level citations, comes in the next phase.
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="font-medium">Ask your documents</h2>
+            <p className="mt-1 text-sm text-zinc-500">
+              Answers cite the document and page, and say so when the answer isn&apos;t in your documents.
+            </p>
+          </div>
+          <Link
+            href="/dashboard/chat"
+            className="inline-flex h-10 items-center rounded-md bg-indigo-600 px-4 text-sm font-medium text-white hover:bg-indigo-500"
+          >
+            Open chat
+          </Link>
+        </div>
       </Card>
     </div>
   );
