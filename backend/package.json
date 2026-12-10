@@ -13,7 +13,9 @@
     "test": "vitest run",
     "db:migrate:prod": "node dist/db/migrate.js",
     "db:migrate:kit": "drizzle-kit migrate",
-    "calibrate": "tsx src/scripts/calibrate.ts"
+    "calibrate": "tsx src/scripts/calibrate.ts",
+    "eval": "tsx src/scripts/eval.ts",
+    "eval:docs": "tsx tests/fixtures/make-eval-docs.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",

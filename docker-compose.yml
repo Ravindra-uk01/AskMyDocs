@@ -2,7 +2,8 @@
 #   docker compose up --build
 # Web: http://localhost:3000   API (direct): http://localhost:4000/api/health
 #
-# AI keys are read from ./.env (copy .env.example to .env first).
+# The OpenAI key is read from backend/.env (or ./.env). Values under `environment:` below
+# override those files, so the containers always use the Docker database.
 
 services:
   db:
@@ -27,6 +28,8 @@ services:
       db:
         condition: service_healthy
     env_file:
+      - path: backend/.env
+        required: false
       - path: .env
         required: false
     environment:
@@ -38,12 +41,9 @@ services:
       CORS_ORIGIN: http://localhost:3000
       COOKIE_SECURE: "false"   # plain http locally
       TRUST_PROXY: 0           # the Next.js proxy adds no X-Forwarded-For
-      STORAGE_DRIVER: local
-      LOCAL_STORAGE_DIR: /data/storage
+      STORAGE_DRIVER: postgres # same as production: PDFs live in the database
     ports:
       - "4000:4000"
-    volumes:
-      - filestore:/data/storage
 
   web:
     build:
@@ -58,4 +58,3 @@ services:
 
 volumes:
   pgdata:
-  filestore:

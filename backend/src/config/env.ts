@@ -33,8 +33,9 @@ const envSchema = z.object({
   RETRIEVAL_MIN_SIMILARITY: z.coerce.number().min(0).max(1).default(0.2),
   CHAT_DAILY_QUESTION_LIMIT: z.coerce.number().int().positive().default(200),
 
-  // File storage: 'local' for docker/dev, 'supabase' in production
-  STORAGE_DRIVER: z.enum(['local', 'supabase']).default('local'),
+  // Original files: 'local' disk (dev), 'postgres' (production: same DB, nothing else to set up),
+  // or 'supabase' Storage (optional; not exercised by the test suite).
+  STORAGE_DRIVER: z.enum(['local', 'postgres', 'supabase']).default('local'),
   LOCAL_STORAGE_DIR: z.string().default('./storage'),
   SUPABASE_URL: z.string().optional(),
   SUPABASE_SERVICE_ROLE_KEY: z.string().optional(),

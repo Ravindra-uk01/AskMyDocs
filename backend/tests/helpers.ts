@@ -1,9 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { like } from 'drizzle-orm';
+import { rm } from 'node:fs/promises';
+import path from 'node:path';
+import { inArray, like, or } from 'drizzle-orm';
 import request from 'supertest';
 import { createApp } from '../src/app';
 import { db } from '../src/db/client';
-import { users } from '../src/db/schema';
+import { fileBlobs, users } from '../src/db/schema';
 import { AUTH_COOKIE } from '../src/services/auth/token';
 
 export const app = createApp();
@@ -27,6 +29,13 @@ export function sessionCookie(res: request.Response): string {
   return found.split(';')[0];
 }
 
+/** Deletes test users (cascading to their data) and their stored files, so runs leave nothing behind. */
 export async function deleteTestUsers() {
-  await db.delete(users).where(like(users.email, `%${TEST_EMAIL_DOMAIN}`));
+  const ids = (await db.select({ id: users.id }).from(users).where(like(users.email, `%${TEST_EMAIL_DOMAIN}`))).map(
+    (u) => u.id,
+  );
+  if (!ids.length) return;
+  await db.delete(fileBlobs).where(or(...ids.map((id) => like(fileBlobs.key, `${id}/%`))));
+  for (const id of ids) await rm(path.resolve('./.test-storage', id), { recursive: true, force: true });
+  await db.delete(users).where(inArray(users.id, ids));
 }

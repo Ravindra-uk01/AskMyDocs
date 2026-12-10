@@ -111,7 +111,7 @@ export function getEmbeddingProvider(): EmbeddingProvider {
     provider = new FakeEmbeddingProvider();
   } else {
     if (!env.OPENAI_API_KEY) {
-      throw new EmbeddingUnavailableError('OPENAI_API_KEY is not set, so documents cannot be indexed yet.');
+      throw new EmbeddingUnavailableError('OPENAI_API_KEY is not set, so documents cannot be indexed or searched yet.');
     }
     provider = new OpenAIEmbeddingProvider(env.OPENAI_API_KEY, env.EMBEDDING_MODEL);
   }

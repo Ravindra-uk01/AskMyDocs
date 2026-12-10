@@ -77,6 +77,16 @@ Full plan: see the "AskMyDocs final plan" doc in the project (not in the repo).
   reached the model. RETRIEVAL_MIN_SIMILARITY is model-specific: tests use 0.08 for the fake embedder;
   production is tuned with `npm run calibrate`.
 
+## Production setup (Phase 4)
+- Production stores PDFs in Postgres (`STORAGE_DRIVER=postgres`, table `file_blobs`). Tests run under both
+  `local` and `postgres` drivers (`STORAGE_DRIVER=postgres npm test`). The Supabase Storage driver exists but
+  is not exercised by tests.
+- Every table is created with `.enableRLS()` and NO policies: this blocks Supabase's auto-generated REST
+  API. The backend connects as the table owner, which RLS exempts. Keep `.enableRLS()` on new tables.
+- `render.yaml` + `DEPLOY.md` describe deployment. `npm run calibrate` tunes RETRIEVAL_MIN_SIMILARITY;
+  `npm run eval` scores the real models on `eval/` (writes `eval/results.md`; never commit results from
+  the fake providers).
+
 ## Conventions
 - Layers: routes → controllers (HTTP only) → services (logic) → repositories (DB).
 - Validate every request body/query with Zod in `validators/`.

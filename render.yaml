@@ -1,0 +1,43 @@
+# Render Blueprint for the API (free plan). See DEPLOY.md for the full walkthrough.
+# Secrets marked `sync: false` are entered in the Render dashboard, never committed.
+services:
+  - type: web
+    name: askmydocs-api
+    runtime: node
+    plan: free
+    rootDir: backend
+    # --include=dev: TypeScript and type packages are devDependencies, and Render's build
+    # environment would otherwise skip them because NODE_ENV=production.
+    buildCommand: npm ci --include=dev && npm run build
+    # Apply migrations, then start the API (the ingestion worker runs in the same process).
+    startCommand: node dist/db/migrate.js && node dist/server.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false # Supabase "Session pooler" connection string
+      - key: DATABASE_SSL
+        value: "true"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: OPENAI_CHAT_MODEL
+        value: gpt-4o-mini
+      - key: EMBEDDING_PROVIDER
+        value: openai
+      - key: LLM_PROVIDER
+        value: openai
+      - key: RETRIEVAL_MIN_SIMILARITY
+        value: "0.2" # replace with the value from `npm run calibrate`
+      - key: STORAGE_DRIVER
+        value: postgres
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: CORS_ORIGIN
+        sync: false # your Vercel URL, e.g. https://askmydocs.vercel.app
+      - key: TRUST_PROXY
+        value: "2" # verify after deploy: GET /api/health -> clientIp should be YOUR public IP

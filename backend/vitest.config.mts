@@ -22,7 +22,7 @@ export default defineConfig({
       // unrelated ones ~0.00. (It can't match paraphrases; real embeddings can.)
       RETRIEVAL_MIN_SIMILARITY: '0.08',
       WORKER_ENABLED: 'false', // tests run jobs explicitly with processNextJob()
-      STORAGE_DRIVER: 'local',
+      STORAGE_DRIVER: process.env.STORAGE_DRIVER ?? 'local', // CI runs the suite with 'postgres' too
       LOCAL_STORAGE_DIR: './.test-storage',
     },
     fileParallelism: false, // one shared database

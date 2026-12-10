@@ -29,9 +29,20 @@ const tsvector = customType<{ data: string }>({
   },
 });
 
+/** Raw bytes (used to store original PDFs in Postgres). */
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({
+  dataType() {
+    return 'bytea';
+  },
+});
+
 const timestamps = {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 };
+
+// Row-level security is ENABLED on every table with NO policies. On Supabase this blocks its
+// auto-generated REST API (anon/authenticated roles) from reading anything. Our backend connects
+// as the tables' owner, which is exempt, and enforces per-user access itself in SQL.
 
 // ---------- Enums ----------
 
@@ -49,7 +60,7 @@ export const users = pgTable('users', {
   email: text('email').notNull().unique(), // always stored lower-cased
   passwordHash: text('password_hash').notNull(),
   ...timestamps,
-});
+}).enableRLS();
 
 // ---------- Documents & versions ----------
 
@@ -71,7 +82,7 @@ export const documents = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('documents_user_id_idx').on(t.userId)],
-);
+).enableRLS();
 
 export const documentVersions = pgTable(
   'document_versions',
@@ -97,7 +108,7 @@ export const documentVersions = pgTable(
     index('document_versions_document_id_idx').on(t.documentId),
     uniqueIndex('document_versions_doc_version_uq').on(t.documentId, t.versionNo),
   ],
-);
+).enableRLS();
 
 // ---------- Chunks (the RAG index) ----------
 
@@ -133,7 +144,7 @@ export const chunks = pgTable(
     index('chunks_embedding_hnsw_idx').using('hnsw', t.embedding.op('vector_cosine_ops')),
     index('chunks_tsv_gin_idx').using('gin', t.tsv),
   ],
-);
+).enableRLS();
 
 // ---------- Background jobs (Postgres-backed queue, no Redis) ----------
 
@@ -153,7 +164,7 @@ export const jobs = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('jobs_status_run_after_idx').on(t.status, t.runAfter)],
-);
+).enableRLS();
 
 // ---------- Chat ----------
 
@@ -179,7 +190,7 @@ export const conversations = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('conversations_user_id_idx').on(t.userId)],
-);
+).enableRLS();
 
 export const messages = pgTable(
   'messages',
@@ -203,7 +214,7 @@ export const messages = pgTable(
     // Lets deletion find answers that cited a document: sources @> '[{"documentId":"..."}]'
     index('messages_sources_gin_idx').using('gin', t.sources),
   ],
-);
+).enableRLS();
 
 // ---------- Storage files still to delete (retried by the worker) ----------
 
@@ -213,7 +224,18 @@ export const storageCleanup = pgTable('storage_cleanup', {
   attempts: integer('attempts').notNull().default(0),
   lastError: text('last_error'),
   ...timestamps,
-});
+}).enableRLS();
+
+// ---------- Original files, when STORAGE_DRIVER=postgres ----------
+// Keeps the whole app in one database: no separate storage service to configure or secure,
+// and file deletion is a plain DELETE. Trade-off: database size (fine for a demo; see README).
+
+export const fileBlobs = pgTable('file_blobs', {
+  key: text('key').primaryKey(), // same storage key format as the other drivers
+  data: bytea('data').notNull(),
+  sizeBytes: integer('size_bytes').notNull(),
+  ...timestamps,
+}).enableRLS();
 
 export type User = typeof users.$inferSelect;
 export type Document = typeof documents.$inferSelect;

@@ -1,5 +1,3 @@
-import { existsSync } from 'node:fs';
-import path from 'node:path';
 import { and, count, eq } from 'drizzle-orm';
 import request from 'supertest';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -13,6 +11,7 @@ import {
   setEmbeddingProvider,
 } from '../src/services/embedding/embedding.service';
 import { ingestVersion } from '../src/services/ingestion/ingestion.service';
+import { getStorage } from '../src/services/storage/storage.service';
 import { makePdf, simpleDoc } from './fixtures/pdf';
 import { app, deleteTestUsers, signupUser } from './helpers';
 
@@ -45,7 +44,7 @@ function uploadVersion(cookie: string, id: string, data: Buffer, name = 'v.pdf')
     .attach('file', data, { filename: name, contentType: 'application/pdf' });
 }
 
-const storagePath = (key: string) => path.resolve('./.test-storage', ...key.split('/'));
+const fileExists = (key: string) => getStorage().exists(key);
 
 async function versionsOf(documentId: string) {
   return db.select().from(documentVersions).where(eq(documentVersions.documentId, documentId));
@@ -227,8 +226,8 @@ describe('versioning', () => {
     const [{ n }] = await db.select({ n: count() }).from(chunks).where(eq(chunks.versionId, old.id));
     expect(n).toBe(0);
     // The old file is deleted from storage.
-    expect(existsSync(storagePath(old.storageKey))).toBe(false);
-    expect(existsSync(storagePath(current.storageKey))).toBe(true);
+    expect(await fileExists(old.storageKey)).toBe(false);
+    expect(await fileExists(current.storageKey)).toBe(true);
   });
 
   it('rejects a new version identical to the current one', async () => {
@@ -318,7 +317,7 @@ describe('deletion', () => {
     expect(await versionsOf(id)).toHaveLength(0);
     const [{ n }] = await db.select({ n: count() }).from(chunks).where(eq(chunks.documentId, id));
     expect(n).toBe(0);
-    for (const v of versions) expect(existsSync(storagePath(v.storageKey))).toBe(false);
+    for (const v of versions) expect(await fileExists(v.storageKey)).toBe(false);
     const pending = await db
       .select()
       .from(jobs)
