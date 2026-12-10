@@ -1,0 +1,77 @@
+import 'dotenv/config';
+import { z } from 'zod';
+
+const envSchema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  PORT: z.coerce.number().int().positive().default(4000),
+  DATABASE_URL: z.string().url(),
+  // Hosted Postgres (Supabase/Neon) needs TLS; local docker Postgres does not.
+  DATABASE_SSL: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
+  JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters'),
+  JWT_EXPIRES_IN: z.string().default('7d'),
+  CORS_ORIGIN: z.string().default('http://localhost:3000'),
+  // Secure cookies need HTTPS. Defaults to true in production; set false for plain-http docker.
+  COOKIE_SECURE: z.enum(['true', 'false']).optional(),
+
+  // AI providers (needed from Phase 2 onwards)
+  // 'openai' for real use. 'fake' is a deterministic offline embedder for tests only.
+  EMBEDDING_PROVIDER: z.enum(['openai', 'fake']).default('openai'),
+  OPENAI_API_KEY: z.string().optional(),
+  EMBEDDING_MODEL: z.string().default('text-embedding-3-small'),
+  ANTHROPIC_API_KEY: z.string().optional(),
+  ANTHROPIC_MODEL: z.string().default('claude-haiku-5-5'),
+
+  // File storage: 'local' for docker/dev, 'supabase' in production
+  STORAGE_DRIVER: z.enum(['local', 'supabase']).default('local'),
+  LOCAL_STORAGE_DIR: z.string().default('./storage'),
+  SUPABASE_URL: z.string().optional(),
+  SUPABASE_SERVICE_ROLE_KEY: z.string().optional(),
+  SUPABASE_BUCKET: z.string().default('documents'),
+
+  // Number of proxies in front of Express whose X-Forwarded-For entries we trust.
+  // Docker: 0 (Next proxy adds none). Render behind Vercel: verify with GET /api/health -> clientIp.
+  TRUST_PROXY: z.coerce.number().int().min(0).default(1),
+  RATE_LIMIT_ENABLED: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((v) => v === 'true'),
+
+  // Limits (protect the API bill)
+  MAX_UPLOAD_MB: z.coerce.number().positive().default(20),
+  MAX_PAGES: z.coerce.number().int().positive().default(300),
+  MAX_FILES_PER_UPLOAD: z.coerce.number().int().positive().default(10),
+
+  // Background ingestion worker (runs inside the API process)
+  WORKER_ENABLED: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((v) => v === 'true'),
+  WORKER_POLL_MS: z.coerce.number().int().positive().default(2000),
+});
+
+const parsed = envSchema.safeParse(process.env);
+
+if (!parsed.success) {
+  console.error('Invalid environment variables:');
+  for (const issue of parsed.error.issues) {
+    console.error(`  ${issue.path.join('.')}: ${issue.message}`);
+  }
+  process.exit(1);
+}
+
+export const env = parsed.data;
+
+// Fail fast on configurations that would silently break in production.
+if (env.NODE_ENV === 'production' && env.EMBEDDING_PROVIDER === 'fake') {
+  console.error('EMBEDDING_PROVIDER=fake is for tests only and cannot be used in production.');
+  process.exit(1);
+}
+if (env.STORAGE_DRIVER === 'supabase' && (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY)) {
+  console.error('STORAGE_DRIVER=supabase needs SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.');
+  process.exit(1);
+}
+export const isProd = env.NODE_ENV === 'production';
+export const cookieSecure = env.COOKIE_SECURE ? env.COOKIE_SECURE === 'true' : isProd;

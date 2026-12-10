@@ -1,0 +1,61 @@
+# One command to run everything locally:
+#   docker compose up --build
+# Web: http://localhost:3000   API (direct): http://localhost:4000/api/health
+#
+# AI keys are read from ./.env (copy .env.example to .env first).
+
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: askmydocs
+      POSTGRES_PASSWORD: askmydocs
+      POSTGRES_DB: askmydocs
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U askmydocs -d askmydocs"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build: ./backend
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      DATABASE_URL: postgres://askmydocs:askmydocs@db:5432/askmydocs
+      DATABASE_SSL: "false"
+      JWT_SECRET: ${JWT_SECRET:-local-docker-secret-change-me-32-chars-min}
+      CORS_ORIGIN: http://localhost:3000
+      COOKIE_SECURE: "false"   # plain http locally
+      TRUST_PROXY: 0           # the Next.js proxy adds no X-Forwarded-For
+      STORAGE_DRIVER: local
+      LOCAL_STORAGE_DIR: /data/storage
+    ports:
+      - "4000:4000"
+    volumes:
+      - filestore:/data/storage
+
+  web:
+    build:
+      context: ./frontend
+      args:
+        # The web server proxies /api/* to the API container (see frontend/next.config.ts).
+        API_ORIGIN: http://api:4000
+    depends_on:
+      - api
+    ports:
+      - "3000:3000"
+
+volumes:
+  pgdata:
+  filestore:
