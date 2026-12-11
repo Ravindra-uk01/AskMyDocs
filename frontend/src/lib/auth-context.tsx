@@ -4,13 +4,18 @@ import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { ApiError, authApi, type User } from "./api";
 
-type AuthState = { user: User; logout: () => Promise<void> };
+type AuthState = { user: User | null; logout: () => Promise<void> };
 
 const AuthContext = createContext<AuthState | null>(null);
 
 /**
  * Loads the current user for the protected area. If the session is invalid or expired,
  * clears the cookie (so the proxy stops redirecting to /dashboard) and sends the user to /login.
+ *
+ * Always renders {children}: the pages under /dashboard must stay in the render tree during
+ * prerendering (Cache Components validates them). `user` is null until /api/auth/me answers,
+ * so components that show user details handle that state themselves. Data is still protected:
+ * every API call is authenticated by Express.
  */
 export function AuthProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
@@ -42,21 +47,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     router.refresh();
   }, [router]);
 
-  if (error) {
-    return (
-      <div className="flex flex-1 items-center justify-center p-8 text-sm text-red-600" role="alert">
-        {error}
-      </div>
-    );
-  }
-  if (!user) {
-    return (
-      <div className="flex flex-1 items-center justify-center p-8 text-sm text-zinc-500" aria-busy="true">
-        Loading…
-      </div>
-    );
-  }
-  return <AuthContext.Provider value={{ user, logout }}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={{ user, logout }}>
+      {error && (
+        <div className="bg-red-50 px-4 py-2 text-center text-sm text-red-700 dark:bg-red-950 dark:text-red-300" role="alert">
+          {error}
+        </div>
+      )}
+      {children}
+    </AuthContext.Provider>
+  );
 }
 
 export function useAuth(): AuthState {

@@ -41,9 +41,13 @@ export function AppHeader() {
           </nav>
         </div>
         <div className="flex items-center gap-3">
-          <span className="hidden text-sm text-zinc-600 sm:inline dark:text-zinc-400" data-testid="current-user">
-            {user.name} · {user.email}
-          </span>
+          {user ? (
+            <span className="hidden text-sm text-zinc-600 sm:inline dark:text-zinc-400" data-testid="current-user">
+              {user.name} · {user.email}
+            </span>
+          ) : (
+            <span className="hidden h-4 w-48 animate-pulse rounded bg-zinc-100 sm:inline-block dark:bg-zinc-800" aria-hidden />
+          )}
           <Button
             variant="secondary"
             loading={leaving}

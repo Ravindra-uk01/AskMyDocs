@@ -48,7 +48,7 @@ export default function DashboardPage() {
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Hi {user.name.split(" ")[0]}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{user ? `Hi ${user.name.split(" ")[0]}` : "Your workspace"}</h1>
         <p className="mt-1 text-zinc-600 dark:text-zinc-400">
           Upload documents, then ask questions. Every answer shows the document and page it came from.
         </p>
