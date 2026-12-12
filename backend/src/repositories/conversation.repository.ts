@@ -87,6 +87,14 @@ export async function deleteConversation(db: DB, userId: string, id: string) {
 }
 
 /** Questions asked by this user in the last 24 hours (daily quota). */
+export async function countAllRecentQuestions(db: DB) {
+  const [{ n }] = await db
+    .select({ n: count() })
+    .from(messages)
+    .where(and(eq(messages.role, 'USER'), gt(messages.createdAt, new Date(Date.now() - 24 * 60 * 60 * 1000))));
+  return n;
+}
+
 export async function countRecentQuestions(db: DB, userId: string) {
   const [{ n }] = await db
     .select({ n: count() })

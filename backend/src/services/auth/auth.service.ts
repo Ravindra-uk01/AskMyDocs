@@ -1,11 +1,13 @@
+import { env } from '../../config/env';
 import { db } from '../../db/client';
 import {
+  countRecentSignups,
   createUser,
   findPublicUserById,
   findUserByEmail,
   type PublicUser,
 } from '../../repositories/user.repository';
-import { conflict, unauthorized } from '../../utils/errors';
+import { AppError, conflict, unauthorized } from '../../utils/errors';
 import type { LoginInput, SignupInput } from '../../validators/auth.validators';
 import { DUMMY_HASH, hashPassword, verifyPassword } from './password';
 import { signToken } from './token';
@@ -15,6 +17,11 @@ type AuthResult = { user: PublicUser; token: string };
 const PG_UNIQUE_VIOLATION = '23505';
 
 export async function signup(input: SignupInput): Promise<AuthResult> {
+  // Whole-site daily cap: limits how many accounts (each with its own quotas) anyone can create,
+  // even if per-IP limits are dodged.
+  if ((await countRecentSignups(db)) >= env.GLOBAL_SIGNUPS_PER_DAY) {
+    throw new AppError(503, 'Sign-ups are temporarily paused. Please try again tomorrow.', 'SIGNUPS_PAUSED');
+  }
   const passwordHash = await hashPassword(input.password);
   try {
     const user = await createUser(db, { name: input.name, email: input.email, passwordHash });

@@ -73,6 +73,18 @@ with sync_playwright() as p:
 
     page.fill("#password", pw); page.click("button[type=submit]")
     expect(page).to_have_url(f"{BASE}/dashboard"); ok("login works and returns to ?next=/dashboard")
+    # Regression: log out and back in WITHOUT a page reload (client-side navigation, like a real user).
+    # The hidden dashboard used to keep the "logging out" spinner and the previous user.
+    page.get_by_role("button", name="Log out").click()
+    expect(page).to_have_url(re.compile(r"/login"))
+    page.fill("#email", email); page.fill("#password", pw); page.click("button[type=submit]")
+    expect(page).to_have_url(f"{BASE}/dashboard")
+    logout_btn = page.get_by_role("button", name="Log out")
+    expect(page.get_by_test_id("current-user")).to_contain_text(email)
+    expect(logout_btn).to_be_enabled(); expect(logout_btn.locator("span.animate-spin")).to_have_count(0)
+    page.wait_for_timeout(1500)
+    expect(logout_btn).to_be_enabled(); expect(logout_btn.locator("span.animate-spin")).to_have_count(0)
+    ok("logout + login again without reload: Log out button idle (no stuck spinner), right user shown")
 
     # Duplicate signup from a fresh browser
     ctx2 = b.new_context(); p2 = ctx2.new_page()

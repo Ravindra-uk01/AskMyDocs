@@ -24,10 +24,25 @@ export const loginLimiter = rateLimit({
   message: message('Too many login attempts. Try again in a few minutes.'),
 });
 
+/**
+ * Login, per account only (the IP is ignored). The email+IP limiter above is easy to dodge if the
+ * caller can choose its apparent IP; this one caps total guesses against one account regardless.
+ * Trade-off: someone can deliberately lock a known email out for up to an hour.
+ */
+export const loginEmailLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: env.LOGIN_EMAIL_LIMIT_PER_HOUR,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  skip,
+  keyGenerator: (req) => `email:${typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : ''}`,
+  message: message('Too many login attempts for this account. Try again later.'),
+});
+
 /** Signup: per IP, to stop scripted account creation (each account can spend API credits). */
 export const signupLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
-  limit: 20,
+  limit: env.SIGNUP_LIMIT_PER_IP_PER_HOUR,
   standardHeaders: 'draft-8',
   legacyHeaders: false,
   skip,
@@ -38,7 +53,7 @@ export const signupLimiter = rateLimit({
 /** Uploads: per signed-in user (each upload costs embedding credits). Runs after requireAuth. */
 export const uploadLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
-  limit: 60,
+  limit: env.UPLOAD_LIMIT_PER_USER_PER_HOUR,
   standardHeaders: 'draft-8',
   legacyHeaders: false,
   skip,
@@ -49,7 +64,7 @@ export const uploadLimiter = rateLimit({
 /** Chat: per user, to cap burst API spend (a daily quota is enforced in the chat service too). */
 export const chatLimiter = rateLimit({
   windowMs: 60 * 1000,
-  limit: 20,
+  limit: env.CHAT_LIMIT_PER_USER_PER_MINUTE,
   standardHeaders: 'draft-8',
   legacyHeaders: false,
   skip,

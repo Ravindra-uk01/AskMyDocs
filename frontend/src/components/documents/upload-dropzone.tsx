@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, type DragEvent } from "react";
-import { Alert } from "@/components/ui";
+import { useToast } from "@/components/ui/toast";
 import { ApiError, documentsApi, MAX_UPLOAD_MB, type UploadResult } from "@/lib/api";
 
 type FileError = { filename: string; message: string };
@@ -24,30 +24,47 @@ export function UploadDropzone({ onUploaded }: { onUploaded: (r: UploadResult) =
   const input = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const [progress, setProgress] = useState<number | null>(null);
-  const [errors, setErrors] = useState<FileError[]>([]);
-  const [message, setMessage] = useState<string | null>(null);
+  const toast = useToast();
+
+  const plural = (n: number) => `${n} file${n === 1 ? "" : "s"}`;
+  const describe = (errors: FileError[]) => errors.map((e) => (e.filename ? `${e.filename}: ${e.message}` : e.message));
 
   async function handle(list: FileList | null) {
     if (!list?.length || progress !== null) return;
     const { ok, errors: local } = precheck(Array.from(list));
-    setErrors(local);
-    setMessage(null);
-    if (!ok.length) return;
+    if (!ok.length) {
+      toast.show({ tone: "error", message: `${plural(local.length)} not uploaded`, details: describe(local) });
+      return;
+    }
 
     setProgress(0);
+    const id = toast.show({ tone: "loading", message: `Uploading ${plural(ok.length)}…` });
     try {
-      const result = await documentsApi.upload(ok, setProgress);
-      setErrors([...local, ...result.errors]);
-      setMessage(
-        `${result.documents.length} file${result.documents.length === 1 ? "" : "s"} uploaded. Indexing runs in the background.`,
-      );
+      const result = await documentsApi.upload(ok, (f) => {
+        setProgress(f);
+        toast.update(id, { tone: "loading", message: `Uploading ${plural(ok.length)}… ${Math.round(f * 100)}%` });
+      });
+      toast.update(id, {
+        tone: "success",
+        message: `${plural(result.documents.length)} uploaded. Indexing runs in the background; you'll be told when each is ready.`,
+      });
+      const rejected = [...local, ...result.errors];
+      if (rejected.length) {
+        toast.show({ tone: "error", message: `${plural(rejected.length)} not uploaded`, details: describe(rejected) });
+      }
       onUploaded(result);
     } catch (err) {
       const fromServer =
         err instanceof ApiError && err.files.length
           ? err.files
           : [{ filename: "", message: err instanceof Error ? err.message : "Upload failed" }];
-      setErrors([...local, ...fromServer]);
+      const rejected = [...local, ...fromServer];
+      const perFile = rejected.some((e) => e.filename);
+      toast.update(id, {
+        tone: "error",
+        message: perFile ? `${plural(rejected.length)} not uploaded` : "Upload failed",
+        details: describe(rejected),
+      });
     } finally {
       setProgress(null);
       if (input.current) input.current.value = "";
@@ -76,16 +93,16 @@ export function UploadDropzone({ onUploaded }: { onUploaded: (r: UploadResult) =
         onDragLeave={() => setDragging(false)}
         onDrop={onDrop}
         className={[
-          "flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed px-6 py-10 text-center transition-colors",
+          "flex cursor-pointer flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-xl border-2 border-dashed px-6 py-5 text-center transition-colors",
           dragging
             ? "border-indigo-500 bg-indigo-50 dark:bg-indigo-950/40"
             : "border-zinc-300 bg-white hover:border-zinc-400 dark:border-zinc-700 dark:bg-zinc-950",
         ].join(" ")}
       >
         <p className="font-medium">{progress !== null ? "Uploading…" : "Drop PDFs here or click to choose"}</p>
-        <p className="mt-1 text-sm text-zinc-500">Up to 10 files at once, {MAX_UPLOAD_MB} MB each.</p>
+        <p className="text-sm text-zinc-500">Up to 10 files at once, {MAX_UPLOAD_MB} MB each.</p>
         {progress !== null && (
-          <div className="mt-4 h-2 w-full max-w-xs overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
+          <div className="h-2 w-40 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
             <div
               className="h-full bg-indigo-600 transition-[width]"
               style={{ width: `${Math.round(progress * 100)}%` }}
@@ -106,20 +123,6 @@ export function UploadDropzone({ onUploaded }: { onUploaded: (r: UploadResult) =
           onChange={(e) => void handle(e.target.files)}
         />
       </div>
-
-      {message && <Alert tone="info">{message}</Alert>}
-      {errors.length > 0 && (
-        <Alert>
-          <ul className="space-y-1">
-            {errors.map((e, i) => (
-              <li key={i}>
-                {e.filename && <span className="font-medium">{e.filename}: </span>}
-                {e.message}
-              </li>
-            ))}
-          </ul>
-        </Alert>
-      )}
     </div>
   );
 }

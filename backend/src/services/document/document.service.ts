@@ -17,7 +17,7 @@ import { JOB_TYPES, cancelIngestJobs, enqueueJob } from '../../repositories/job.
 import { AppError, badRequest, conflict, notFound } from '../../utils/errors';
 import { getStorage, storageKey } from '../storage/storage.service';
 
-export const MAX_DOCUMENTS_PER_USER = 50;
+export const MAX_DOCUMENTS_PER_USER = env.MAX_DOCUMENTS_PER_USER;
 
 export type UploadedFile = { originalname: string; mimetype: string; size: number; buffer: Buffer };
 export type UploadResult = { documents: DocumentSummary[]; errors: { filename: string; message: string }[] };
@@ -82,6 +82,7 @@ export async function uploadDocuments(userId: string, files: UploadedFile[]): Pr
             documentId,
             userId,
             versionNo: 1,
+            fileName: title,
             fileHash,
             storageKey: key,
             sizeBytes: file.size,
@@ -108,6 +109,7 @@ export async function addVersion(userId: string, documentId: string, file: Uploa
   if (!doc) throw notFound('Document not found');
   assertPdf(file);
   const fileHash = sha256(file.buffer);
+  const fileName = cleanTitle(file.originalname);
 
   // Same bytes as the current version, or as a version still being processed?
   const [same] = await db
@@ -142,6 +144,7 @@ export async function addVersion(userId: string, documentId: string, file: Uploa
         documentId,
         userId,
         versionNo: (latest ?? 0) + 1,
+        fileName,
         fileHash,
         storageKey: key,
         sizeBytes: file.size,
@@ -173,7 +176,7 @@ export async function getDocumentFile(userId: string, documentId: string, versio
     .where(and(eq(documentVersions.id, version.id), eq(documentVersions.userId, userId)));
   if (!row) throw notFound('File not found');
   const data = await getStorage().get(row.storageKey);
-  return { title: doc.title, data };
+  return { title: version.fileName ?? doc.title, data };
 }
 
 /**

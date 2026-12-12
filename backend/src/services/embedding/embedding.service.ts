@@ -40,7 +40,7 @@ export class OpenAIEmbeddingProvider implements EmbeddingProvider {
           method: 'POST',
           headers: { Authorization: `Bearer ${this.apiKey}`, 'Content-Type': 'application/json' },
           body: JSON.stringify({ model: this.model, input, dimensions: EMBEDDING_DIMENSIONS }),
-          signal: AbortSignal.timeout(60_000),
+          signal: AbortSignal.timeout(env.OPENAI_TIMEOUT_MS),
         });
         if (res.ok) {
           const json = (await res.json()) as { data: { index: number; embedding: number[] }[] };

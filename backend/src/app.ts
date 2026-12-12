@@ -4,6 +4,7 @@ import express from 'express';
 import helmet from 'helmet';
 import { env } from './config/env';
 import { errorHandler, notFoundHandler } from './middleware/error';
+import { rejectNulBytes } from './middleware/reject-nul';
 import { authRouter } from './routes/auth.routes';
 import { chatRouter, conversationRouter } from './routes/chat.routes';
 import { documentRouter } from './routes/document.routes';
@@ -22,6 +23,7 @@ export function createApp() {
     }),
   );
   app.use(express.json({ limit: '1mb' }));
+  app.use(rejectNulBytes);
   app.use(cookieParser());
 
   app.use('/api/health', healthRouter);

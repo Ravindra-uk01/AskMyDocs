@@ -43,6 +43,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => {
     await authApi.logout().catch(() => {});
+    setUser(null); // never show the previous account if this tree is shown again after the next login
     router.replace("/login");
     router.refresh();
   }, [router]);

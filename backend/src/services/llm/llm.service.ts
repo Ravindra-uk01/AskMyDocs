@@ -33,7 +33,7 @@ export class OpenAIChatProvider implements LlmProvider {
             messages,
             max_completion_tokens: opts.maxTokens ?? 800,
           }),
-          signal: AbortSignal.timeout(60_000),
+          signal: AbortSignal.timeout(env.OPENAI_TIMEOUT_MS),
         });
         if (res.ok) {
           const json = (await res.json()) as { choices: { message: { content: string | null } }[] };

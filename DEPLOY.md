@@ -67,6 +67,9 @@ Run through this list on the live URL. Each item is a problem a local setup can'
 - [ ] **Client IP**: open `https://<vercel-url>/api/health`. `clientIp` should be **your** public IP
       (compare with any "what is my IP" site). If it shows a Vercel/Render address instead, change `TRUST_PROXY`
       on Render (try `1` or `3`) until it matches. Otherwise rate limits treat all users as one.
+- [ ] **Hard spend limit**: in the OpenAI dashboard set a monthly budget (and keep auto-recharge off). The app's own
+      caps (`GLOBAL_DAILY_QUESTION_LIMIT`, `GLOBAL_SIGNUPS_PER_DAY`, per-user limits) do not depend on the client IP,
+      but the OpenAI-side limit is the one that cannot be bypassed.
 - [ ] **Upload a small PDF**: it reaches *Ready*. Ask a question and click a citation: the PDF opens at the page.
 - [ ] **Upload a 10–20 MB PDF.** Locally this goes through the Next.js proxy fine (tested at 15 MB). If it fails
       on Vercel with a 413 or 500, Vercel's limit on proxied request bodies is lower than ours. Fallback: lower
@@ -94,7 +97,11 @@ Run through this list on the live URL. Each item is a problem a local setup can'
 | `STORAGE_DRIVER` | `postgres` |
 | `COOKIE_SECURE` | `true` |
 | `CORS_ORIGIN` | the Vercel URL |
-| `TRUST_PROXY` | number of proxies in front of the API (verify with `/api/health`) |
+| `TRUST_PROXY` | number of proxies in front of the API (verify with `/api/health`). Known limit: anyone who calls the Render URL directly can choose the IP the API sees, so per-IP limits are only a first layer; the per-account login limit and the global daily caps below do not rely on it |
+| `LOGIN_EMAIL_LIMIT_PER_HOUR`, `SIGNUP_LIMIT_PER_IP_PER_HOUR`, `GLOBAL_SIGNUPS_PER_DAY` | sign-in / sign-up abuse limits (defaults 20 / 20 / 200) |
+| `CHAT_DAILY_QUESTION_LIMIT`, `GLOBAL_DAILY_QUESTION_LIMIT` | questions per user / whole site per 24 h (defaults 200 / 2000) |
+| `DB_IDLE_TIMEOUT_MS`, `DB_POOL_MAX`, `DB_STATEMENT_TIMEOUT_MS` | connection pool tuning; idle connections are recycled before Supabase's pooler drops them |
+| `STALE_JOB_MINUTES` | a job stuck RUNNING this long is retried (up to 3 attempts), then marked failed |
 
 **Vercel (web)**
 

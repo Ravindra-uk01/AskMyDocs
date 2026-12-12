@@ -2,22 +2,28 @@
 #   docker compose up --build
 # Web: http://localhost:3000   API (direct): http://localhost:4000/api/health
 #
-# The OpenAI key is read from backend/.env (or ./.env). Values under `environment:` below
-# override those files, so the containers always use the Docker database.
+# Settings come from ./.env (copy .env.example). The OpenAI key can also live in backend/.env.
+# Values under `environment:` override those files, so the containers always use the Docker database.
+#
+# The database below exists only on this machine. Ports are bound to 127.0.0.1, so nothing on
+# your network can reach it. Production uses Supabase; its credentials live in Render's settings.
+# The fallbacks after ":-" only apply when .env doesn't set a value, so `docker compose up` works
+# out of the box; set your own values in .env.
 
 services:
   db:
     image: pgvector/pgvector:pg16
     environment:
-      POSTGRES_USER: askmydocs
-      POSTGRES_PASSWORD: askmydocs
-      POSTGRES_DB: askmydocs
+      POSTGRES_USER: ${POSTGRES_USER:-askmydocs}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-askmydocs}
+      POSTGRES_DB: ${POSTGRES_DB:-askmydocs}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U askmydocs -d askmydocs"]
+      # $$ = evaluated inside the container, using the variables set above
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 3s
       timeout: 3s
       retries: 20
@@ -35,7 +41,7 @@ services:
     environment:
       NODE_ENV: production
       PORT: 4000
-      DATABASE_URL: postgres://askmydocs:askmydocs@db:5432/askmydocs
+      DATABASE_URL: postgres://${POSTGRES_USER:-askmydocs}:${POSTGRES_PASSWORD:-askmydocs}@db:5432/${POSTGRES_DB:-askmydocs}
       DATABASE_SSL: "false"
       JWT_SECRET: ${JWT_SECRET:-local-docker-secret-change-me-32-chars-min}
       CORS_ORIGIN: http://localhost:3000
@@ -43,7 +49,7 @@ services:
       TRUST_PROXY: 0           # the Next.js proxy adds no X-Forwarded-For
       STORAGE_DRIVER: postgres # same as production: PDFs live in the database
     ports:
-      - "4000:4000"
+      - "127.0.0.1:4000:4000"
 
   web:
     build:
@@ -54,7 +60,7 @@ services:
     depends_on:
       - api
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
 
 volumes:
   pgdata:

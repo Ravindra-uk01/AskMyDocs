@@ -1,4 +1,5 @@
 import { extractTextItems, getDocumentProxy } from 'unpdf';
+import { stripNul } from '../../utils/text';
 import { IngestionError } from './errors';
 import { itemsToLines, looksScanned, removeRepeatedEdges } from './layout';
 
@@ -31,7 +32,7 @@ export async function extractPdf(file: Buffer, maxPages: number): Promise<Extrac
     const linesPerPage = removeRepeatedEdges(items.map((pageItems) => itemsToLines(pageItems)));
 
     const pages = linesPerPage.map((lines, i) => {
-      const text = lines.join('\n');
+      const text = stripNul(lines.join('\n'));
       return { pageNumber: i + 1, text, scanned: looksScanned(text) };
     });
     return { pageCount: pdf.numPages, pages };

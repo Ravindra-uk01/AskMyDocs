@@ -53,7 +53,12 @@ export function AppHeader() {
             loading={leaving}
             onClick={async () => {
               setLeaving(true);
-              await logout();
+              try {
+                await logout();
+              } finally {
+                // The dashboard stays mounted (hidden) after logout, so reset or the spinner comes back on next login.
+                setLeaving(false);
+              }
             }}
           >
             Log out

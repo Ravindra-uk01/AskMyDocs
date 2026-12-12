@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { count, eq, gt } from 'drizzle-orm';
 import type { DB } from '../db/client';
 import { users } from '../db/schema';
 
@@ -20,6 +20,14 @@ export async function findUserByEmail(db: DB, email: string) {
 export async function findPublicUserById(db: DB, id: string): Promise<PublicUser | null> {
   const [user] = await db.select(publicUserColumns).from(users).where(eq(users.id, id)).limit(1);
   return user ?? null;
+}
+
+export async function countRecentSignups(db: DB): Promise<number> {
+  const [{ n }] = await db
+    .select({ n: count() })
+    .from(users)
+    .where(gt(users.createdAt, new Date(Date.now() - 24 * 60 * 60 * 1000)));
+  return n;
 }
 
 export async function createUser(

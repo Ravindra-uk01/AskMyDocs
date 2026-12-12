@@ -43,6 +43,8 @@ export function AuthForm({ mode }: { mode: Mode }) {
       else await authApi.login({ email, password });
       router.replace(safeNext(searchParams.get("next")));
       router.refresh();
+      // This form stays mounted (hidden) after navigating away, so don't leave it stuck on "loading" for the next visit.
+      setLoading(false);
     } catch (err) {
       if (err instanceof ApiError) {
         setFieldErrors(err.fieldErrors);

@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui";
+import { useToast } from "@/components/ui/toast";
 import { ApiError, documentsApi, MAX_UPLOAD_MB, type DocumentSummary, type Version } from "@/lib/api";
 
 const isBusy = (s: Version["status"]) => s === "QUEUED" || s === "PROCESSING";
@@ -41,15 +42,16 @@ export function DocumentRow({
   onDeleted,
 }: {
   doc: DocumentSummary;
-  onChanged: () => void;
+  /** Called after a change; receives the id of a newly uploaded version, if any. */
+  onChanged: (newVersionId?: string) => void;
   onDeleted: (id: string) => void;
 }) {
   const fileInput = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState<null | "uploading" | "deleting">(null);
   const [progress, setProgress] = useState(0);
-  const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [versions, setVersions] = useState<Version[] | null>(null);
+  const toast = useToast();
 
   const { currentVersion: current, latestVersion: latest } = doc;
   const updating = current && latest.id !== current.id && isBusy(latest.status);
@@ -57,16 +59,31 @@ export function DocumentRow({
 
   async function uploadVersion(file: File | undefined) {
     if (!file) return;
-    setError(null);
-    if (file.size > MAX_UPLOAD_MB * 1024 * 1024) return setError(`Larger than ${MAX_UPLOAD_MB} MB.`);
+    if (file.size > MAX_UPLOAD_MB * 1024 * 1024) {
+      toast.show({ tone: "error", message: "New version not uploaded", details: [`${file.name}: Larger than ${MAX_UPLOAD_MB} MB.`] });
+      if (fileInput.current) fileInput.current.value = "";
+      return;
+    }
     setBusy("uploading");
     setProgress(0);
+    const id = toast.show({ tone: "loading", message: `Uploading new version of "${doc.title}"…` });
     try {
-      await documentsApi.addVersion(doc.id, file, setProgress);
+      const { document: updated } = await documentsApi.addVersion(doc.id, file, (f) => {
+        setProgress(f);
+        toast.update(id, { tone: "loading", message: `Uploading new version of "${doc.title}"… ${Math.round(f * 100)}%` });
+      });
       setVersions(null);
-      onChanged();
+      onChanged(updated.latestVersion.id);
+      toast.update(id, {
+        tone: "success",
+        message: `New version uploaded (${file.name}). Answers switch to it once it's indexed.`,
+      });
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Upload failed");
+      toast.update(id, {
+        tone: "error",
+        message: "New version not uploaded",
+        details: [`${file.name}: ${err instanceof ApiError ? err.message : "Upload failed"}`],
+      });
     } finally {
       setBusy(null);
       if (fileInput.current) fileInput.current.value = "";
@@ -75,12 +92,12 @@ export function DocumentRow({
 
   async function remove() {
     setBusy("deleting");
-    setError(null);
     try {
       await documentsApi.remove(doc.id);
       onDeleted(doc.id);
+      toast.show({ tone: "success", message: `"${doc.title}" and everything derived from it was deleted.` });
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Delete failed");
+      toast.show({ tone: "error", message: `"${doc.title}" was not deleted`, details: [err instanceof ApiError ? err.message : "Delete failed"] });
       setBusy(null);
       setConfirmDelete(false);
     }
@@ -91,7 +108,7 @@ export function DocumentRow({
     try {
       setVersions((await documentsApi.get(doc.id)).document.versions);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not load versions");
+      toast.show({ tone: "error", message: "Could not load the version history", details: [err instanceof ApiError ? err.message : "Please try again."] });
     }
   }
 
@@ -118,23 +135,20 @@ export function DocumentRow({
           </p>
           {updating && (
             <p className="text-sm text-amber-700 dark:text-amber-400" data-testid="updating-note">
-              Indexing version {latest.versionNo}. Answers use version {current.versionNo} until it&apos;s ready.
+              Indexing version {latest.versionNo}
+              {latest.fileName && latest.fileName !== doc.title ? ` (${latest.fileName})` : ""}. Answers use version{" "}
+              {current.versionNo} until it&apos;s ready.
             </p>
           )}
           {latest.status === "FAILED" && latest.error && (
             <p className="text-sm text-red-600 dark:text-red-400" data-testid="failure">
               {failedUpdate
-                ? `Version ${latest.versionNo} failed: ${latest.error} Answers still use version ${current!.versionNo}.`
+                ? `Version ${latest.versionNo}${latest.fileName && latest.fileName !== doc.title ? ` (${latest.fileName})` : ""} failed: ${latest.error} Answers still use version ${current!.versionNo}.`
                 : latest.error}
             </p>
           )}
           {latest.status === "READY" && latest.error && (
             <p className="text-sm text-zinc-500">{latest.error}</p>
-          )}
-          {error && (
-            <p className="text-sm text-red-600 dark:text-red-400" role="alert">
-              {error}
-            </p>
           )}
         </div>
 
@@ -184,6 +198,11 @@ export function DocumentRow({
           {versions.map((v) => (
             <li key={v.id} className="flex flex-wrap items-center gap-2">
               <span className="font-medium">v{v.versionNo}</span>
+              {v.fileName && (
+                <span className="max-w-[16rem] truncate" title={v.fileName} data-testid="version-file-name">
+                  {v.fileName}
+                </span>
+              )}
               <StatusBadge status={v.status} />
               <span className="text-zinc-500">
                 {new Date(v.createdAt).toLocaleString()}

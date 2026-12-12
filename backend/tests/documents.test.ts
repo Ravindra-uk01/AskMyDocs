@@ -205,11 +205,14 @@ describe('versioning', () => {
     await runWorker();
     expect((await keywordSearch(db, '14 days', { userId: user.id }))[0].content).toContain('14 days');
 
-    const up = await uploadVersion(cookie, id, v2);
+    const up = await uploadVersion(cookie, id, v2, 'Refund policy 2026.pdf');
     expect(up.status).toBe(202);
     expect(up.body.document.latestVersion).toMatchObject({ versionNo: 2, status: 'QUEUED' });
     // Until v2 is ready, v1 keeps answering.
     expect(up.body.document.currentVersion.versionNo).toBe(1);
+    // The new file's name is recorded on its version, but the document keeps the current name until v2 is ready.
+    expect(up.body.document.title).toBe('Refund policy.pdf');
+    expect(up.body.document.latestVersion.fileName).toBe('Refund policy 2026.pdf');
     expect(await keywordSearch(db, '14 days', { userId: user.id })).toHaveLength(1);
 
     await runWorker();
@@ -219,6 +222,10 @@ describe('versioning', () => {
     expect(current.status).toBe('READY');
     const [doc] = await db.select().from(documents).where(eq(documents.id, id));
     expect(doc.currentVersionId).toBe(current.id);
+    // Once v2 is current, the document is shown under the new file's name; history keeps both.
+    expect(doc.title).toBe('Refund policy 2026.pdf');
+    expect([old.fileName, current.fileName]).toEqual(['Refund policy.pdf', 'Refund policy 2026.pdf']);
+    expect((await keywordSearch(db, '30 days', { userId: user.id }))[0].documentTitle).toBe('Refund policy 2026.pdf');
 
     // Old text is gone from every index; only the new text is found.
     expect(await keywordSearch(db, '14 days', { userId: user.id })).toHaveLength(0);
@@ -246,13 +253,14 @@ describe('versioning', () => {
     await runWorker();
 
     const scanned = await makePdf([{ lines: [] }, { lines: [] }]); // no text, like a scan
-    await uploadVersion(cookie, id, scanned);
+    await uploadVersion(cookie, id, scanned, 'scanned-v2.pdf');
     await runWorker();
 
     const res = await request(app).get(`/api/documents/${id}`).set('Cookie', cookie);
     expect(res.body.document.latestVersion.status).toBe('FAILED');
     expect(res.body.document.latestVersion.error).toContain('scanned');
     expect(res.body.document.currentVersion.versionNo).toBe(1);
+    expect(res.body.document.title).toBe('a.pdf'); // a failed version never renames the document
     expect(await keywordSearch(db, 'warranty', { userId: user.id })).toHaveLength(1);
   });
 
@@ -281,8 +289,8 @@ describe('versioning', () => {
       await upload(cookie, [{ name: 'a.pdf', data: await simpleDoc([['Version one text about apples.']]) }])
     ).body.documents[0].id;
     await runWorker();
-    await uploadVersion(cookie, id, await simpleDoc([['Version two text about bananas.']]));
-    await uploadVersion(cookie, id, await simpleDoc([['Version three text about cherries.']]));
+    await uploadVersion(cookie, id, await simpleDoc([['Version two text about bananas.']]), 'two.pdf');
+    await uploadVersion(cookie, id, await simpleDoc([['Version three text about cherries.']]), 'three.pdf');
     const byNo = Object.fromEntries((await versionsOf(id)).map((v) => [v.versionNo, v]));
 
     // v3 finishes before v2.
@@ -291,6 +299,7 @@ describe('versioning', () => {
 
     const [doc] = await db.select().from(documents).where(eq(documents.id, id));
     expect(doc.currentVersionId).toBe(byNo[3].id);
+    expect(doc.title).toBe('three.pdf'); // the late, outdated v2 doesn't rename it back
     expect(await keywordSearch(db, 'bananas', { userId: user.id })).toHaveLength(0);
     expect(await keywordSearch(db, 'apples', { userId: user.id })).toHaveLength(0);
     expect(await keywordSearch(db, 'cherries', { userId: user.id })).toHaveLength(1);

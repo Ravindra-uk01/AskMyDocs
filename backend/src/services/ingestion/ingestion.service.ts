@@ -101,7 +101,7 @@ export async function ingestVersion(versionId: string): Promise<IngestOutcome> {
       .where(eq(documentVersions.id, version.id));
     await tx
       .update(documents)
-      .set({ currentVersionId: version.id, updatedAt: new Date() })
+      .set({ currentVersionId: version.id, title: version.fileName ?? document.title, updatedAt: new Date() })
       .where(eq(documents.id, document.id));
 
     // Retire the previous version: its chunks go now, its file is deleted by the cleanup loop.

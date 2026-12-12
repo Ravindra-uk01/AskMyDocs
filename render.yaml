@@ -41,3 +41,10 @@ services:
         sync: false # your Vercel URL, e.g. https://askmydocs.vercel.app
       - key: TRUST_PROXY
         value: "2" # verify after deploy: GET /api/health -> clientIp should be YOUR public IP
+      # Spend / abuse limits (defaults are in backend/src/config/env.ts; override here if needed)
+      - key: GLOBAL_SIGNUPS_PER_DAY
+        value: "200"
+      - key: GLOBAL_DAILY_QUESTION_LIMIT
+        value: "2000"
+      - key: DB_IDLE_TIMEOUT_MS
+        value: "30000" # Supabase poolers close idle connections; keep ours shorter-lived

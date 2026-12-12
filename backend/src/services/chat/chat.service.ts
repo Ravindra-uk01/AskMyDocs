@@ -9,6 +9,7 @@
  */
 import { db } from '../../db/client';
 import {
+  countAllRecentQuestions,
   countRecentQuestions,
   createConversation,
   findConversation,
@@ -31,6 +32,11 @@ export async function ask(userId: string, input: AskInput) {
 
   if ((await countRecentQuestions(db, userId)) >= env.CHAT_DAILY_QUESTION_LIMIT) {
     throw new AppError(429, `You've reached today's limit of ${env.CHAT_DAILY_QUESTION_LIMIT} questions.`, 'QUOTA');
+  }
+
+  // Whole-site daily cap: a hard ceiling on the API bill however many accounts exist.
+  if ((await countAllRecentQuestions(db)) >= env.GLOBAL_DAILY_QUESTION_LIMIT) {
+    throw new AppError(429, 'The service has reached its daily question limit. Please try again tomorrow.', 'GLOBAL_QUOTA');
   }
 
   // An existing conversation must belong to this user. A new one is only created once there's

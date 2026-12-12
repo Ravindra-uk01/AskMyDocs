@@ -64,6 +64,7 @@ export type VersionStatus = "QUEUED" | "PROCESSING" | "READY" | "FAILED" | "SUPE
 export type Version = {
   id: string;
   versionNo: number;
+  fileName: string | null;
   status: VersionStatus;
   error: string | null;
   pageCount: number | null;

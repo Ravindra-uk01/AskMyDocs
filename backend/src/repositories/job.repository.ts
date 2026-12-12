@@ -3,14 +3,16 @@
  * `FOR UPDATE SKIP LOCKED` lets several workers poll safely: each job is claimed by exactly one.
  */
 import { and, eq, inArray, lt, sql } from 'drizzle-orm';
+import { env } from '../config/env';
 import type { DB, Tx } from '../db/client';
 import { jobs, type Job } from '../db/schema';
+import { safeErrorMessage } from '../utils/text';
 
 export const JOB_TYPES = { INGEST_VERSION: 'INGEST_VERSION' } as const;
 export type IngestPayload = { versionId: string };
 
-/** A RUNNING job not finished after this long is assumed dead (crash, Render sleep) and re-queued. */
-const STALE_AFTER_MS = 10 * 60 * 1000;
+/** A RUNNING job not finished after this long is assumed dead (crash, Render sleep). */
+const staleAfterMs = () => env.STALE_JOB_MINUTES * 60 * 1000;
 
 export async function enqueueJob(db: DB | Tx, type: string, payload: Record<string, unknown>) {
   const [job] = await db.insert(jobs).values({ type, payload }).returning({ id: jobs.id });
@@ -48,7 +50,7 @@ export async function failJob(db: DB, job: Job, error: string): Promise<boolean>
     .update(jobs)
     .set({
       status: retry ? 'QUEUED' : 'FAILED',
-      lastError: error.slice(0, 2000),
+      lastError: safeErrorMessage(error, 500), // never NUL/control characters: a bad value here would wedge the job
       runAfter: retry ? new Date(Date.now() + delayMs) : job.runAfter,
       lockedAt: null,
       updatedAt: new Date(),
@@ -57,11 +59,20 @@ export async function failJob(db: DB, job: Job, error: string): Promise<boolean>
   return retry;
 }
 
-export async function requeueStaleJobs(db: DB) {
-  await db
+/**
+ * Recovers jobs left RUNNING by a crash or restart. A job that has already used all its attempts is
+ * marked FAILED (so a document that kills the process cannot be retried, and paid for, forever);
+ * the others go back to the queue. Returns the jobs that were given up on.
+ */
+export async function requeueStaleJobs(db: DB): Promise<Job[]> {
+  const stale = and(eq(jobs.status, 'RUNNING'), lt(jobs.lockedAt, new Date(Date.now() - staleAfterMs())));
+  const exhausted = await db
     .update(jobs)
-    .set({ status: 'QUEUED', lockedAt: null, updatedAt: new Date() })
-    .where(and(eq(jobs.status, 'RUNNING'), lt(jobs.lockedAt, new Date(Date.now() - STALE_AFTER_MS))));
+    .set({ status: 'FAILED', lastError: 'Stopped responding too many times', lockedAt: null, updatedAt: new Date() })
+    .where(and(stale, sql`${jobs.attempts} >= ${jobs.maxAttempts}`))
+    .returning();
+  await db.update(jobs).set({ status: 'QUEUED', lockedAt: null, updatedAt: new Date() }).where(stale);
+  return exhausted;
 }
 
 /** Cancels pending ingestion jobs for these versions (used when a document is deleted). */

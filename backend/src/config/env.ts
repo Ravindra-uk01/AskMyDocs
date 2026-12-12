@@ -49,6 +49,25 @@ const envSchema = z.object({
     .default('true')
     .transform((v) => v === 'true'),
 
+  // Database pool. Hosted poolers (Supabase) drop idle connections, so keep idle ones short-lived.
+  DB_POOL_MAX: z.coerce.number().int().positive().default(10),
+  DB_IDLE_TIMEOUT_MS: z.coerce.number().int().positive().default(30_000),
+  DB_CONNECTION_TIMEOUT_MS: z.coerce.number().int().positive().default(10_000),
+  DB_STATEMENT_TIMEOUT_MS: z.coerce.number().int().positive().default(60_000),
+
+  // Abuse / spend protection. These do not depend on the client IP, which can be spoofed
+  // if the API is reachable without going through the trusted proxy.
+  LOGIN_EMAIL_LIMIT_PER_HOUR: z.coerce.number().int().positive().default(20), // per account, any IP
+  SIGNUP_LIMIT_PER_IP_PER_HOUR: z.coerce.number().int().positive().default(20),
+  GLOBAL_SIGNUPS_PER_DAY: z.coerce.number().int().positive().default(200), // whole site
+  UPLOAD_LIMIT_PER_USER_PER_HOUR: z.coerce.number().int().positive().default(60),
+  CHAT_LIMIT_PER_USER_PER_MINUTE: z.coerce.number().int().positive().default(20),
+  GLOBAL_DAILY_QUESTION_LIMIT: z.coerce.number().int().positive().default(2000), // whole site
+  MAX_DOCUMENTS_PER_USER: z.coerce.number().int().positive().default(50),
+
+  // Outbound AI calls
+  OPENAI_TIMEOUT_MS: z.coerce.number().int().positive().default(60_000),
+
   // Limits (protect the API bill)
   MAX_UPLOAD_MB: z.coerce.number().positive().default(20),
   MAX_PAGES: z.coerce.number().int().positive().default(300),
@@ -60,6 +79,8 @@ const envSchema = z.object({
     .default('true')
     .transform((v) => v === 'true'),
   WORKER_POLL_MS: z.coerce.number().int().positive().default(2000),
+  // A job still RUNNING after this long is assumed dead (crash, restart) and retried or failed.
+  STALE_JOB_MINUTES: z.coerce.number().int().positive().default(10),
 });
 
 const parsed = envSchema.safeParse(process.env);

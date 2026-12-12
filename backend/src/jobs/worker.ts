@@ -14,6 +14,7 @@ import {
   requeueStaleJobs,
   type IngestPayload,
 } from '../repositories/job.repository';
+import { safeErrorMessage } from '../utils/text';
 import { IngestionError } from '../services/ingestion/errors';
 import { ingestVersion, markVersionFailed } from '../services/ingestion/ingestion.service';
 import { getStorage } from '../services/storage/storage.service';
@@ -39,7 +40,8 @@ async function runJob(job: Job) {
     await completeJob(db, job.id);
     log(`version ${versionId}: ${outcome}`);
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
+    // Driver errors embed the SQL and its parameters (document text); keep only a short, clean message.
+    const message = safeErrorMessage(err);
     if (err instanceof IngestionError) {
       // The document itself is the problem: retrying won't help.
       await markVersionFailed(versionId, message);
@@ -49,13 +51,23 @@ async function runJob(job: Job) {
     }
     const willRetry = await failJob(db, job, message);
     if (!willRetry) {
-      // Messages here are ours (HTTP status, config hints), never document text or secrets.
       await markVersionFailed(versionId, `Indexing failed after several attempts: ${message}`);
     } else {
       // Keep it visible as still in progress; the job runs again after a backoff.
       log(`version ${versionId}: attempt ${job.attempts} failed, will retry (${message})`);
     }
     if (!willRetry) console.error(`[worker] version ${versionId} failed permanently:`, message);
+  }
+}
+
+/** Re-queues jobs stuck RUNNING; gives up on (and reports to the user) those out of attempts. Exported for tests. */
+export async function recoverStaleJobs() {
+  const given_up = await requeueStaleJobs(db);
+  for (const job of given_up) {
+    if (job.type !== JOB_TYPES.INGEST_VERSION) continue;
+    const { versionId } = job.payload as IngestPayload;
+    await markVersionFailed(versionId, 'Indexing failed: the server stopped while processing this file several times.');
+    console.error(`[worker] version ${versionId} given up after ${job.attempts} attempts`);
   }
 }
 
@@ -69,7 +81,7 @@ export async function processStorageCleanup(limit = 20) {
     } catch (err) {
       await db
         .update(storageCleanup)
-        .set({ attempts: sql`${storageCleanup.attempts} + 1`, lastError: String(err).slice(0, 500) })
+        .set({ attempts: sql`${storageCleanup.attempts} + 1`, lastError: safeErrorMessage(err, 500) })
         .where(eq(storageCleanup.id, row.id));
     }
   }
@@ -88,7 +100,7 @@ export function startWorker() {
     if (running || stopping) return;
     running = true;
     try {
-      await requeueStaleJobs(db);
+      await recoverStaleJobs();
       // Drain the queue, then clean up files.
       while (!stopping && (await processNextJob())) {
         /* keep going */

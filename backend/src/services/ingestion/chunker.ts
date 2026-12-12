@@ -10,6 +10,8 @@
  * 3200 chars ≈ 800 tokens, 480 chars ≈ 120 tokens.
  */
 
+import { stripNul } from '../../utils/text';
+
 export type PageText = { pageNumber: number; text: string };
 export type TextChunk = { pageNumber: number; chunkIndex: number; content: string };
 
@@ -21,7 +23,7 @@ export function chunkPages(pages: PageText[], opts: ChunkOptions = {}): TextChun
   const chunks: TextChunk[] = [];
 
   for (const page of pages) {
-    const lines = page.text
+    const lines = stripNul(page.text)
       .split('\n')
       .map((l) => l.trim())
       .filter(Boolean)

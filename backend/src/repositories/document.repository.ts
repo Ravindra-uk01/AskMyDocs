@@ -7,7 +7,7 @@ import { documentVersions, documents, type DocumentVersion } from '../db/schema'
 
 export type VersionSummary = Pick<
   DocumentVersion,
-  'id' | 'versionNo' | 'status' | 'error' | 'pageCount' | 'sizeBytes' | 'createdAt' | 'processedAt'
+  'id' | 'versionNo' | 'fileName' | 'status' | 'error' | 'pageCount' | 'sizeBytes' | 'createdAt' | 'processedAt'
 >;
 
 export type DocumentSummary = {
@@ -25,6 +25,7 @@ const versionColumns = {
   id: documentVersions.id,
   documentId: documentVersions.documentId,
   versionNo: documentVersions.versionNo,
+  fileName: documentVersions.fileName,
   status: documentVersions.status,
   error: documentVersions.error,
   pageCount: documentVersions.pageCount,

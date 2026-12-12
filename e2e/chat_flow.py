@@ -121,6 +121,45 @@ with sync_playwright() as p:
     page.screenshot(path=f"{SHOTS}/8-chat-redacted.png")
     ok("after deleting the document, the answer that cited it is redacted")
 
+    # 7. Long conversations: only the message list scrolls; the question box stays on screen.
+    page.get_by_role("button", name="New chat").click()
+    for i in range(12):
+        ask(page, f"How many days do refunds take? (follow-up {i + 1})")
+
+    def layout_state():
+        return page.evaluate("""() => {
+            const list = document.querySelector('[data-testid="messages"]');
+            const box = document.querySelector('[data-testid="composer"]').getBoundingClientRect();
+            return {
+                pageScrolls: document.scrollingElement.scrollHeight > window.innerHeight + 1,
+                listOverflows: list.scrollHeight > list.clientHeight,
+                atBottom: list.scrollHeight - list.scrollTop - list.clientHeight < 40,
+                composerVisible: box.top >= 0 && box.bottom <= window.innerHeight,
+                composerTop: Math.round(box.top),
+            };
+        }""")
+
+    page.wait_for_timeout(800)  # smooth scroll settles
+    st = layout_state()
+    assert st["listOverflows"], st
+    assert not st["pageScrolls"], st
+    assert st["composerVisible"], st
+    assert st["atBottom"], st
+    before_top = st["composerTop"]
+    ask(page, "How many days do refunds take? (one more)")
+    page.wait_for_timeout(800)
+    st = layout_state()
+    assert st["composerTop"] == before_top and st["atBottom"] and not st["pageScrolls"], st
+    page.screenshot(path=f"{SHOTS}/9-chat-long.png")
+
+    page.set_viewport_size({"width": 390, "height": 800})  # phone-sized
+    page.wait_for_timeout(500)
+    st = layout_state()
+    assert st["composerVisible"] and not st["pageScrolls"], st
+    page.screenshot(path=f"{SHOTS}/10-chat-long-mobile.png")
+    page.set_viewport_size({"width": 1280, "height": 900})
+    ok("long chat: only the messages scroll, the question box stays fixed (desktop and phone)")
+
     expected = re.compile(r"status of (400|401|404|409)")
     unexpected = [e for e in errors if not expected.search(e)]
     assert not unexpected, unexpected

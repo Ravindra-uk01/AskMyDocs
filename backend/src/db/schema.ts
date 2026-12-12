@@ -96,6 +96,8 @@ export const documentVersions = pgTable(
       .references(() => users.id, { onDelete: 'cascade' }),
     versionNo: integer('version_no').notNull(),
     fileHash: text('file_hash').notNull(), // sha256, used to reject identical re-uploads
+    /** The uploaded file's name. Becomes the document's title when this version becomes current. */
+    fileName: text('file_name'),
     storageKey: text('storage_key').notNull(), // userId/documentId/versionId.pdf
     sizeBytes: integer('size_bytes').notNull(),
     pageCount: integer('page_count'),
