@@ -4,7 +4,7 @@ Upload your PDFs and ask questions in plain language. Every answer cites the doc
 from, and when the answer isn't in your documents, the app says so instead of guessing.
 
 - **Live app:** https://ask-my-docs-ashen.vercel.app (the API sleeps when idle: the first request can take ~1 minute)
-- **Demo video:** TODO link
+- **Demo video:** [Askmydocs Demo video](https://1drv.ms/v/c/863ba1286d1d400b/IQDlNWve9UzHT4iu7d9AqJzJATtlydQf9kogY1t63J4pm6M?e=r52Ekf)
 - **Run it locally:** `docker compose up --build` (see [Run it](#run-it))
 
 ---
