@@ -3,7 +3,7 @@
 Upload your PDFs and ask questions in plain language. Every answer cites the document and page it came
 from, and when the answer isn't in your documents, the app says so instead of guessing.
 
-- **Live app:** TODO `https://<your-app>.vercel.app` (the API sleeps when idle: the first request can take ~1 minute)
+- **Live app:** https://ask-my-docs-ashen.vercel.app (the API sleeps when idle: the first request can take ~1 minute)
 - **Demo video:** TODO link
 - **Run it locally:** `docker compose up --build` (see [Run it](#run-it))
 
