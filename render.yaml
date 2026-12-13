@@ -26,13 +26,13 @@ services:
       - key: OPENAI_API_KEY
         sync: false
       - key: OPENAI_CHAT_MODEL
-        value: gpt-4o-mini
+        value: gpt-4.1-mini
       - key: EMBEDDING_PROVIDER
         value: openai
       - key: LLM_PROVIDER
         value: openai
       - key: RETRIEVAL_MIN_SIMILARITY
-        value: "0.2" # replace with the value from `npm run calibrate`
+        value: "0.3" # from `npm run calibrate` + `npm run eval`
       - key: STORAGE_DRIVER
         value: postgres
       - key: COOKIE_SECURE

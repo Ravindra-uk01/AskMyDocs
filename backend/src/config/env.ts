@@ -24,7 +24,7 @@ const envSchema = z.object({
   // Answers. 'fake' is a deterministic offline model for tests only (refused in production).
   LLM_PROVIDER: z.enum(['openai', 'fake']).default('openai'),
   // Pick a small, cheap chat model from OpenAI's pricing page. Changeable without code changes.
-  OPENAI_CHAT_MODEL: z.string().default('gpt-4o-mini'),
+  OPENAI_CHAT_MODEL: z.string().default('gpt-4.1-mini'),
 
   // Retrieval / answering
   RETRIEVAL_TOP_K: z.coerce.number().int().min(1).max(20).default(8),

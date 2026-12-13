@@ -181,7 +181,7 @@ and a fee schedule), asks 18 questions (table lookups, paraphrases, questions th
 injection attempt), and records whether the right page reached the model and whether the answer was right,
 cited and not manipulated. Results: [eval/results.md](eval/results.md).
 
-TODO: summary line from `eval/results.md` (e.g. "Retrieval 13/13 · correct cited answers x/13 · correct refusals y/5").
+**Latest run** (`gpt-4.1-mini`, `text-embedding-3-small`, relevance threshold 0.30): retrieval 13/13 · correct cited answers 13/13 · correct refusals 5/5 · wrong answers 0. The planted-instruction contract and the prompt-injection question were handled correctly. Caveat: this is a small set (3 documents, 18 questions) that I wrote myself, so it checks for regressions and obvious failures, not real-world accuracy on documents I have not seen.
 
 ---
 
